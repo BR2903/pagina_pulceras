@@ -10,13 +10,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Por favor, ingresa tu correo y contraseña.';
     } else {
         require 'conection/db.php'; // Conexión centralizada
-        $stmt = $conn->prepare("SELECT id, nombre, password_hash, is_admin FROM usuarios WHERE email = ?");
+        $stmt = $conn->prepare("SELECT id, nombre, password_hash, es_admin FROM usuarios WHERE email = ?");
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $stmt->store_result();
 
         if ($stmt->num_rows > 0) {
-            $stmt->bind_result($id, $nombre, $password_hash, $is_admin);
+            $stmt->bind_result($id, $nombre, $password_hash, $es_admin);
             $stmt->fetch();
             
             if (password_verify($password, $password_hash)) {
@@ -25,9 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['usuario_id'] = $id;
                 $_SESSION['usuario_nombre'] = $nombre;
                 $_SESSION['usuario_email'] = $email;
-                $_SESSION['es_admin'] = ((int)$is_admin === 1);
+                $_SESSION['es_admin'] = ((int)$es_admin === 1);
 
-                // Redirige al panel si el usuario es administrador (columna is_admin)
+                // Redirige al panel si el usuario es administrador (columna es_admin)
                 if ($_SESSION['es_admin']) {
                     header('Location: admin/');
                 } else {

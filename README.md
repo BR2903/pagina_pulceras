@@ -12,7 +12,7 @@ Personal project. Live domain: `yoliloop.net`. Hosting migrated from DigitalOcea
 - **User accounts:** registration and login with `password_hash` / `password_verify`; the session id is regenerated on login
 - **Shopping cart** stored in the session
 - **Checkout** inside a database transaction: creates the order, stores each line in `detalle_pedidos` and decrements stock only if there is enough (`stock >= quantity`)
-- **Admin panel** (`/admin/`): create, edit and delete products (with image upload), categories and materials. Access is controlled by the `is_admin` column in `usuarios`.
+- **Admin panel** (`/admin/`): create, edit and delete products (with image upload), categories and materials. Access is controlled by the `es_admin` column in `usuarios`.
 - Prepared statements (`mysqli`) for every query with user input; output escaped with `htmlspecialchars`
 - Responsive layout with Bootstrap 5
 
@@ -27,7 +27,7 @@ PHP · MySQL / MariaDB (`mysqli`) · Bootstrap 5 · HTML/CSS · Heroku + JawsDB
 3. Check the connection settings in `conection/db.php` (default: `localhost`, user `root`, empty password).
 4. Register an account, then make it an admin:
    ```sql
-   UPDATE usuarios SET is_admin = 1 WHERE email = 'your-email@example.com';
+   UPDATE usuarios SET es_admin = 1 WHERE email = 'your-email@example.com';
    ```
 5. Open `http://localhost/<folder-name>/`.
 
