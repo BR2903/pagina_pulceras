@@ -27,8 +27,7 @@ if (session_status() === PHP_SESSION_NONE) {
                 <li><a href="contacto.php">Contact</a></li>
                 <?php
                 if (isset($_SESSION['usuario_email'])):
-                    $admin_email = 'amayabryan579@gmail.com'; 
-                    if ($_SESSION['usuario_email'] === $admin_email):
+                    if (!empty($_SESSION['es_admin'])):
                 ?>
                         <li><a href="admin/">Admin Panel</a></li>
                 <?php
