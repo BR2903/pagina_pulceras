@@ -1,84 +1,57 @@
-# Tienda de Pulseras
+# Yoliloop — Bracelet Store
 
-Este es un proyecto web de una tienda de pulseras desarrollada en PHP. Permite a los usuarios ver un catálogo de productos, y cuenta con un panel de administración para gestionar las pulseras y los pedidos.
+An e-commerce catalog for handmade bracelets, built with PHP and MySQL. Visitors browse the catalog, registered users add products to a cart and place orders, and an admin panel manages products, categories and materials.
 
-## Características
+Personal project. Live domain: `yoliloop.net`. Hosting migrated from DigitalOcean to Heroku with JawsDB MySQL.
 
-- **Catálogo público:** Los visitantes pueden ver todas las pulseras disponibles.
-- **Panel de administración:** Gestión de productos y pedidos (protegido por login).
-- **Conexión a base de datos MySQL:** Utiliza XAMPP para desarrollo local.
-- **Diseño responsive:** Compatible con dispositivos móviles y computadoras.
+<!-- TODO: add a screenshot of the catalog and the admin panel, e.g. img/screenshots/catalog.png -->
 
-## Estructura del proyecto
+## Features
+
+- **Public catalog** with product images, categories and materials
+- **User accounts:** registration and login with `password_hash` / `password_verify`; the session id is regenerated on login
+- **Shopping cart** stored in the session
+- **Checkout** inside a database transaction: creates the order, stores each line in `detalle_pedidos` and decrements stock only if there is enough (`stock >= quantity`)
+- **Admin panel** (`/admin/`): create, edit and delete products (with image upload), categories and materials. Access is controlled by the `es_admin` column in `usuarios`.
+- Prepared statements (`mysqli`) for every query with user input; output escaped with `htmlspecialchars`
+- Responsive layout with Bootstrap 5
+
+## Tech stack
+
+PHP · MySQL / MariaDB (`mysqli`) · Bootstrap 5 · HTML/CSS · Heroku + JawsDB
+
+## Run locally (XAMPP)
+
+1. Clone the repository into XAMPP's `htdocs/` folder.
+2. Create a database `pulseras_db` in phpMyAdmin with the tables `usuarios`, `productos`, `categorias`, `materiales`, `pedidos` and `detalle_pedidos`, then run the migrations in `sql/`.
+3. Check the connection settings in `conection/db.php` (default: `localhost`, user `root`, empty password).
+4. Register an account, then make it an admin:
+   ```sql
+   UPDATE usuarios SET es_admin = 1 WHERE email = 'your-email@example.com';
+   ```
+5. Open `http://localhost/<folder-name>/`.
+
+## Project structure
 
 ```
-tu-tienda-pulseras/
-│
-├── admin/              # Panel de administración
-├── conection/          # Archivos de conexión a la base de datos
-├── img/                # Imágenes de las pulseras
-├── index.php           # Página de inicio y catálogo
-├── .gitignore          # Archivos que no se suben al control de versiones
-├── README.md           # Este archivo
-└── ...otros archivos
+admin/          admin panel: CRUD for products, categories and materials
+conection/      database connection
+css/            styles
+img/            product images and logo
+sql/            database migrations
+templates/      shared header and footer
+index.php       home page
+catalogo.php    catalog
+productos.php   product listing
+carrito.php     cart
+checkout.php    order creation
+login.php / register.php / logout.php
 ```
 
-## Requisitos
+## Next steps
 
-- PHP 7.x o superior
-- MySQL/MariaDB
-- XAMPP o similar (para desarrollo local)
-- Composer (opcional, si usas dependencias PHP externas)
-
-## Instalación
-
-1. Clona el repositorio:
-   ```sh
-   git clone https://github.com/BR2903/tu-tienda-pulseras.git
-   ```
-
-2. Copia el proyecto a la carpeta `htdocs` de XAMPP.
-
-3. Configura la base de datos:
-   - Crea una base de datos en phpMyAdmin.
-   - Importa el archivo `.sql` si existe (o crea las tablas necesarias).
-
-4. Configura la conexión a la base de datos en `conection/conection.php`:
-   ```php
-   $host = "localhost";
-   $user = "usuario";
-   $pass = "contraseña";
-   $db   = "nombre_base_de_datos";
-   ```
-
-5. Abre tu navegador y accede a:  
-   ```
-   http://localhost/tu-tienda-pulseras/
-   ```
-
-## Uso
-
-- El catálogo es público.
-- Para acceder al panel de administración, inicia sesión desde `/admin/`.
-- Desde el panel puedes agregar, editar y eliminar pulseras, y gestionar pedidos.
-
-## Personalización
-
-- Puedes cambiar imágenes y descripciones en la carpeta `img/` y en la base de datos.
-- Si usas Composer, instala las dependencias con:
-  ```sh
-  composer install
-  ```
-
-## Contribuir
-
-1. Haz un fork del repositorio
-2. Crea una rama (`git checkout -b feature-nueva`)
-3. Realiza tus cambios y haz commit (`git commit -m "Descripción"`)
-4. Haz push a tu rama (`git push origin feature-nueva`)
-5. Abre un Pull Request
-
----
-
-¡Gracias por tu interés en este proyecto!  
-Si tienes dudas, sugerencias o encuentras errores, abre un issue o contacta al autor.
+- Add the full database schema (`sql/schema.sql`) so the project can be set up from scratch
+- Read the database credentials from environment variables (JawsDB on Heroku) instead of `conection/db.php`
+- Add `composer.json` and a `Procfile` for the Heroku deployment
+- Create the `contacto.php` page linked in the header
+- Order management for the admin (order list and status changes)

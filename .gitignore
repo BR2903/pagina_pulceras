@@ -38,3 +38,5 @@ logs/
 
 # Otros archivos sensibles o de ejemplo
 *.example.*
+# Las migraciones del esquema sí se versionan
+!sql/*.sql
