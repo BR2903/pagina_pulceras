@@ -8,50 +8,65 @@ Personal project. Live site: [yoliloop.site](https://yoliloop.site). Hosting mig
 
 ## Features
 
-- **Public catalog** with product images, categories and materials
-- **User accounts:** registration and login with `password_hash` / `password_verify`; the session id is regenerated on login
-- **Shopping cart** stored in the session
-- **Checkout** inside a database transaction: creates the order, stores each line in `detalle_pedidos` and decrements stock only if there is enough (`stock >= quantity`)
-- **Admin panel** (`/admin/`): create, edit and delete products (with image upload), categories and materials. Access is controlled by the `es_admin` column in `usuarios`.
+- **Public catalog** filtered by category and material; products can belong to several categories and materials and have multiple photos
+- **Product reviews** with star ratings from registered users
+- **User accounts:** registration and login with `password_hash` / `password_verify`, session id regenerated on login, CSRF tokens on every form
+- **Shopping cart and checkout** inside a database transaction that only decrements stock when there is enough
+- **Admin panel** (`/admin/`): products (with multiple photos), categories, materials, reviews moderation and user suspension. Access is controlled by the `es_admin` column in `usuarios`.
+- **Contact page** and a mobile navigation menu
+- **Image hosting on Cloudinary** (signed uploads), with a local fallback in development
+- **Security headers** and blocked access to backup/config files (`.htaccess`), canonical-host redirect in production
 - Prepared statements (`mysqli`) for every query with user input; output escaped with `htmlspecialchars`
-- Responsive layout with Bootstrap 5
 
 ## Tech stack
 
-PHP · MySQL / MariaDB (`mysqli`) · Bootstrap 5 · HTML/CSS · Heroku + JawsDB
+PHP 8.2 · MySQL (`mysqli`) · Bootstrap 5 · HTML/CSS/JavaScript · Cloudinary · Heroku + JawsDB
+
+## Configuration
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `JAWSDB_URL` | Heroku (set by the JawsDB add-on) | Database connection |
+| `CLOUDINARY_URL` | Heroku | Image uploads |
+| `APP_URL` | Heroku | Canonical domain, e.g. `https://yoliloop.site` |
+
+Locally (XAMPP) the app uses `localhost` / `root` / no password. To use other credentials, create `conection/db_local.php` (ignored by git) that sets `$host`, `$user`, `$pass`, `$db` and `$port`.
 
 ## Run locally (XAMPP)
 
 1. Clone the repository into XAMPP's `htdocs/` folder.
-2. Create a database `pulseras_db` in phpMyAdmin with the tables `usuarios`, `productos`, `categorias`, `materiales`, `pedidos` and `detalle_pedidos`, then run the migrations in `sql/`.
-3. Check the connection settings in `conection/db.php` (default: `localhost`, user `root`, empty password).
-4. Register an account, then make it an admin:
+2. Create the `pulseras_db` database and its tables, then run the migrations in `sql/`.
+3. Register an account and make it an admin:
    ```sql
    UPDATE usuarios SET es_admin = 1 WHERE email = 'your-email@example.com';
    ```
-5. Open `http://localhost/<folder-name>/`.
+4. Open `http://localhost/<folder-name>/`.
+
+## Deploy (Heroku)
+
+```sh
+heroku addons:create jawsdb
+heroku config:set APP_URL=https://your-domain CLOUDINARY_URL=cloudinary://...
+git push heroku master
+```
 
 ## Project structure
 
 ```
-admin/          admin panel: CRUD for products, categories and materials
-conection/      database connection
-css/            styles
-img/            product images and logo
-sql/            database migrations
-templates/      shared header and footer
-index.php       home page
-catalogo.php    catalog
-productos.php   product listing
-carrito.php     cart
-checkout.php    order creation
-login.php / register.php / logout.php
+admin/            admin panel (products, photos, categories, materials, reviews, users)
+conection/        database connection
+css/ img/         styles and images
+templates/        shared header and footer
+sql/              database migrations
+cloudinary.php    signed uploads to Cloudinary
+csrf.php          CSRF token helpers
+session_init.php  session setup and canonical-host redirect
+index.php, catalogo.php, productos.php, carrito.php, checkout.php, contacto.php
+login.php, register.php, logout.php, resena_guardar.php
 ```
 
 ## Next steps
 
 - Add the full database schema (`sql/schema.sql`) so the project can be set up from scratch
-- Read the database credentials from environment variables (JawsDB on Heroku) instead of `conection/db.php`
-- Add `composer.json` and a `Procfile` for the Heroku deployment
-- Create the `contacto.php` page linked in the header
 - Order management for the admin (order list and status changes)
+- Use the `failed_attempts` / `lockout_until` columns to rate-limit login attempts

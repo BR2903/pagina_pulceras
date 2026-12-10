@@ -1,33 +1,40 @@
 <?php
-session_start();
+require_once 'session_init.php';
+require_once 'csrf.php';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = $_POST['email'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    if (!$email || !$password) {
+    if (!csrf_verify($_POST['csrf_token'] ?? '')) {
+        $error = 'Token de seguridad inválido. Intenta de nuevo.';
+    } elseif (!$email || !$password) {
         $error = 'Por favor, ingresa tu correo y contraseña.';
     } else {
         require 'conection/db.php'; // Conexión centralizada
-        $stmt = $conn->prepare("SELECT id, nombre, password_hash, es_admin FROM usuarios WHERE email = ?");
+        $stmt = $conn->prepare("SELECT id, nombre, password_hash, suspendido, es_admin FROM usuarios WHERE email = ?");
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $stmt->store_result();
 
         if ($stmt->num_rows > 0) {
-            $stmt->bind_result($id, $nombre, $password_hash, $es_admin);
+            $stmt->bind_result($id, $nombre, $password_hash, $suspendido, $es_admin);
             $stmt->fetch();
-            
-            if (password_verify($password, $password_hash)) {
+
+            if (!password_verify($password, $password_hash)) {
+                $error = 'Contraseña incorrecta.';
+            } elseif ($suspendido) {
+                $error = 'Esta cuenta ha sido suspendida. Si crees que es un error, contáctanos.';
+            } else {
                 // Inicio de sesión exitoso
-                session_regenerate_id(true); // evita session fixation
+                session_regenerate_id(true);
                 $_SESSION['usuario_id'] = $id;
                 $_SESSION['usuario_nombre'] = $nombre;
                 $_SESSION['usuario_email'] = $email;
                 $_SESSION['es_admin'] = ((int)$es_admin === 1);
 
-                // Redirige al panel si el usuario es administrador (columna es_admin)
+                // Redirige al panel si el usuario es administrador (columna usuarios.es_admin)
                 if ($_SESSION['es_admin']) {
                     header('Location: admin/');
                 } else {
@@ -35,8 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: index.php');
                 }
                 exit;
-            } else {
-                $error = 'Contraseña incorrecta.';
             }
         } else {
             $error = 'El usuario no existe.';
@@ -65,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
             <form method="post" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                 <div class="mb-3">
                     <label for="email" class="form-label">Correo electrónico</label>
                     <input type="email" class="form-control" id="email" name="email" required autofocus>
@@ -77,8 +83,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
             <hr>
             <div class="text-center">
-                <a href="register.php">¿No tienes cuenta? Regístrate</a><br>
-                <a href="index.php" class="mt-2 btn btn-link">← Volver al catálogo</a>
+                <a href="register.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">¿No tienes cuenta? Regístrate</a><br>
+                <a href="index.php" class="mt-2 d-inline-block" style="color:#e14b7b; font-weight:600; text-decoration:none;">← Volver al catálogo</a>
             </div>
         </div>
     </div>

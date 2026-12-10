@@ -1,11 +1,17 @@
 <?php
-session_start();
+require_once '../session_init.php';
 require_once 'proteger_admin.php';
+require_once 'csrf.php';
 require_once '../conection/db.php';
 
-$id = intval($_GET['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? '')) {
+    header('Location: materiales_list.php');
+    exit;
+}
 
-$stmt = $conn->prepare("SELECT COUNT(*) AS total FROM productos WHERE material_id=?");
+$id = intval($_POST['id'] ?? 0);
+
+$stmt = $conn->prepare("SELECT COUNT(*) AS total FROM producto_material WHERE material_id=?");
 $stmt->bind_param("i", $id);
 $stmt->execute();
 $total = $stmt->get_result()->fetch_assoc()['total'];

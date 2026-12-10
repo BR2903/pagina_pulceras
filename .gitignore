@@ -38,5 +38,12 @@ logs/
 
 # Otros archivos sensibles o de ejemplo
 *.example.*
+
+# Exportes de conversación (pueden contener claves/credenciales pegadas en el chat)
+contexto-*.txt
+*.export.txt
+# Credenciales locales de la base de datos
+conection/db_local.php
+
 # Las migraciones del esquema sí se versionan
 !sql/*.sql

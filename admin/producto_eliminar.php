@@ -1,9 +1,15 @@
 <?php
-session_start();
+require_once '../session_init.php';
 require_once 'proteger_admin.php';
+require_once 'csrf.php';
 require_once '../conection/db.php';
 
-$id = intval($_GET['id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify($_POST['csrf_token'] ?? '')) {
+    header('Location: productos_list.php');
+    exit;
+}
+
+$id = intval($_POST['id'] ?? 0);
 
 $stmt = $conn->prepare("SELECT COUNT(*) AS total FROM detalle_pedidos WHERE producto_id=?");
 $stmt->bind_param("i", $id);

@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'session_init.php';
+require_once 'csrf.php';
 require_once 'conection/db.php';
 
 // Inicializa el carrito si no existe
@@ -8,16 +9,26 @@ if (!isset($_SESSION['carrito'])) {
 }
 
 // Lógica para agregar productos
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['producto_id'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['producto_id']) && csrf_verify($_POST['csrf_token'] ?? '')) {
     $productoId = intval($_POST['producto_id']);
-    $cantidad = intval($_POST['cantidad'] ?? 1);
+    $cantidad = max(1, intval($_POST['cantidad'] ?? 1));
 
-    // Si el producto ya está en el carrito, actualiza la cantidad
-    if (isset($_SESSION['carrito'][$productoId])) {
-        $_SESSION['carrito'][$productoId] += $cantidad;
-    } else {
-        // Si no está, lo agrega
-        $_SESSION['carrito'][$productoId] = $cantidad;
+    $stmt_stock = $conn->prepare("SELECT stock FROM productos WHERE id = ?");
+    $stmt_stock->bind_param("i", $productoId);
+    $stmt_stock->execute();
+    $productoValido = $stmt_stock->get_result()->fetch_assoc();
+    $stmt_stock->close();
+
+    if ($productoValido) {
+        $stockDisponible = (int) $productoValido['stock'];
+        $cantidadActual = $_SESSION['carrito'][$productoId] ?? 0;
+        $nuevaCantidad = min($cantidadActual + $cantidad, $stockDisponible);
+
+        if ($nuevaCantidad > 0) {
+            $_SESSION['carrito'][$productoId] = $nuevaCantidad;
+        } elseif (isset($_SESSION['carrito'][$productoId])) {
+            unset($_SESSION['carrito'][$productoId]);
+        }
     }
 }
 
@@ -81,8 +92,8 @@ $conn->close();
             </tbody>
         </table>
         <h3>Total: $<?= number_format($total, 2) ?></h3>
-        <a href="checkout.php">Proceder al pago</a>
+        <a href="checkout.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">Proceder al pago</a>
     <?php endif; ?>
-    <a href="index.php">Seguir comprando</a>
+    <a href="index.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">Seguir comprando</a>
 </body>
 </html>

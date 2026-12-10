@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once '../session_init.php';
 require_once 'proteger_admin.php';
 ?>
 <!DOCTYPE html>
@@ -36,6 +36,18 @@ require_once 'proteger_admin.php';
                             <a href="materiales_list.php" class="btn btn-warning w-100 py-3">
                                 <i class="bi bi-gem"></i><br>
                                 Materiales
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="resenas_list.php" class="btn btn-info w-100 py-3">
+                                <i class="bi bi-star"></i><br>
+                                Reseñas
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="usuarios_list.php" class="btn btn-secondary w-100 py-3">
+                                <i class="bi bi-people"></i><br>
+                                Usuarios
                             </a>
                         </div>
                     </div>

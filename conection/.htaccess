@@ -1,0 +1,3 @@
+# Bloquea cualquier acceso directo por navegador a esta carpeta.
+# PHP (require/include) puede seguir leyendo estos archivos server-side sin problema.
+Require all denied

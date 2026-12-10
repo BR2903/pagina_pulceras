@@ -1,7 +1,5 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../session_init.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -20,6 +18,10 @@ if (session_status() === PHP_SESSION_NONE) {
         <a href="index.php">
             <img src="img/logo.jpg" alt="Store Logo" class="logo">
         </a>
+        <input type="checkbox" id="menu-toggle" class="menu-toggle-checkbox">
+        <label for="menu-toggle" class="menu-toggle-label" aria-label="Menu">
+            <span></span><span></span><span></span>
+        </label>
         <nav>
             <ul>
                 <li><a href="index.php">Home</a></li>

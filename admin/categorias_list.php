@@ -1,6 +1,7 @@
 <?php
-session_start();
+require_once '../session_init.php';
 require_once 'proteger_admin.php';
+require_once 'csrf.php';
 require_once '../conection/db.php';
 
 $stmt = $conn->prepare("SELECT * FROM categorias ORDER BY id DESC");
@@ -35,7 +36,11 @@ $conn->close();
                 <td><?= htmlspecialchars($cat['nombre']) ?></td>
                 <td>
                     <a href="categoria_editar.php?id=<?= $cat['id'] ?>" class="btn btn-warning btn-sm">Editar</a>
-                    <a href="categoria_eliminar.php?id=<?= $cat['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('¿Seguro de eliminar? Solo podrás eliminar si no hay productos asociados.');">Eliminar</a>
+                    <form method="post" action="categoria_eliminar.php" style="display:inline" onsubmit="return confirm('¿Seguro de eliminar? Solo podrás eliminar si no hay productos asociados.');">
+                        <input type="hidden" name="id" value="<?= $cat['id'] ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                        <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                    </form>
                 </td>
             </tr>
         <?php endforeach ?>

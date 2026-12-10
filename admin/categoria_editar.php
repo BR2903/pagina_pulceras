@@ -1,6 +1,7 @@
 <?php
-session_start();
+require_once '../session_init.php';
 require_once 'proteger_admin.php';
+require_once 'csrf.php';
 require_once '../conection/db.php';
 
 $id = intval($_GET['id'] ?? 0);
@@ -17,6 +18,9 @@ if (!$categoria) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_verify($_POST['csrf_token'] ?? '')) {
+        $error = "Token de seguridad inválido. Intenta de nuevo.";
+    } else {
     $nombre = trim($_POST['nombre']);
     if ($nombre === "") {
         $error = "El nombre es obligatorio.";
@@ -30,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "Error al actualizar.";
         }
         $stmt->close();
+    }
     }
 }
 $conn->close();
@@ -48,6 +53,7 @@ $conn->close();
         <div class="alert alert-danger"><?= $error ?></div>
     <?php endif ?>
     <form method="post">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <div class="mb-3">
             <label for="nombre" class="form-label">Nombre de la categoría</label>
             <input type="text" name="nombre" class="form-control" value="<?= htmlspecialchars($categoria['nombre']) ?>" required autofocus>

@@ -1,0 +1,14 @@
+# Evita que se liste el contenido de carpetas sin index
+Options -Indexes
+
+# Cabeceras de seguridad básicas
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Bloquea el acceso directo a archivos de respaldo, logs o config que no deberían servirse nunca
+<FilesMatch "\.(sql|bak|swp|log|ini|env)$">
+    Require all denied
+</FilesMatch>

@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'session_init.php';
+require_once 'csrf.php';
 require_once 'conection/db.php';
 
 if (!isset($_SESSION['usuario_id'])) {
@@ -7,9 +8,25 @@ if (!isset($_SESSION['usuario_id'])) {
     exit;
 }
 
+// Si la cuenta fue suspendida después de iniciar sesión, la cerramos aquí.
+$stmt_susp = $conn->prepare("SELECT suspendido FROM usuarios WHERE id = ?");
+$stmt_susp->bind_param("i", $_SESSION['usuario_id']);
+$stmt_susp->execute();
+$suspendido = $stmt_susp->get_result()->fetch_assoc()['suspendido'] ?? 0;
+$stmt_susp->close();
+
+if ($suspendido) {
+    session_unset();
+    session_destroy();
+    header('Location: login.php');
+    exit;
+}
+
 $error = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['carrito']) && !empty($_SESSION['carrito'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf_token'] ?? '')) {
+    $error = 'Token de seguridad inválido. Intenta de nuevo.';
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['carrito']) && !empty($_SESSION['carrito'])) {
     // Iniciar una transacción para asegurar la integridad de los datos
     $conn->begin_transaction();
     try {
@@ -75,10 +92,16 @@ $conn->close();
     <?php endif; ?>
     <?php if (isset($success_message)): ?>
         <div class="alert alert-success"><?= htmlspecialchars($success_message) ?></div>
-        <a href="index.php">Volver a la tienda</a>
+        <a href="index.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">Volver a la tienda</a>
     <?php else: ?>
         <?php if (empty($_SESSION['carrito'])): ?>
             <p>No hay productos en el carrito para procesar.</p>
+            <a href="catalogo.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">Ir al catálogo</a>
+        <?php else: ?>
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                <button type="submit" class="btn btn-primary">Confirmar pedido</button>
+            </form>
         <?php endif; ?>
     <?php endif; ?>
 </body>

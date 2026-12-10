@@ -1,15 +1,18 @@
 <?php
-session_start();
+require_once '../session_init.php';
 require_once 'proteger_admin.php';
+require_once 'csrf.php';
 require_once '../conection/db.php';
+require_once '../cloudinary.php';
 
 $categorias = $conn->query("SELECT id, nombre FROM categorias ORDER BY nombre ASC")->fetch_all(MYSQLI_ASSOC);
 $materiales = $conn->query("SELECT id, nombre FROM materiales ORDER BY nombre ASC")->fetch_all(MYSQLI_ASSOC);
 
 $error = "";
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    
-    // --- CAMBIO AQUÍ: Validación de campos obligatorios en PHP ---
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf_token'] ?? '')) {
+    $error = "Token de seguridad inválido. Intenta de nuevo.";
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
     $nombre = trim($_POST['nombre']);
     $precio = floatval($_POST['precio']);
     
@@ -21,21 +24,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $descripcion = trim($_POST['descripcion']);
     $stock = intval($_POST['stock']); // intval de "" es 0, lo cual es correcto para stock
 
-    // Si el select viene vacío, guardar NULL, no 0
-    $categoria_id = !empty($_POST['categoria_id']) ? intval($_POST['categoria_id']) : NULL;
-    $material_id = !empty($_POST['material_id']) ? intval($_POST['material_id']) : NULL;
+    $categoria_ids = array_map('intval', $_POST['categoria_ids'] ?? []);
+    $material_ids = array_map('intval', $_POST['material_ids'] ?? []);
+
+    $mensajes_error_subida = [
+        UPLOAD_ERR_INI_SIZE => "La imagen es demasiado grande (máximo 10MB).",
+        UPLOAD_ERR_FORM_SIZE => "La imagen es demasiado grande.",
+        UPLOAD_ERR_PARTIAL => "La imagen se subió solo parcialmente. Intenta de nuevo.",
+        UPLOAD_ERR_NO_TMP_DIR => "Error del servidor al subir la imagen (sin carpeta temporal).",
+        UPLOAD_ERR_CANT_WRITE => "Error del servidor al guardar la imagen.",
+    ];
 
     $imagen_nombre = "";
-    if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] === UPLOAD_ERR_OK) {
-        // (Recomendación de seguridad de antes)
-        $dir_subida = '../img/';
+    if (isset($_FILES['imagen']) && $_FILES['imagen']['error'] !== UPLOAD_ERR_NO_FILE && $_FILES['imagen']['error'] !== UPLOAD_ERR_OK) {
+        $error = $mensajes_error_subida[$_FILES['imagen']['error']] ?? "Error al subir la imagen.";
+    } elseif (isset($_FILES['imagen']) && $_FILES['imagen']['error'] === UPLOAD_ERR_OK) {
         $nombre_original = basename($_FILES['imagen']['name']);
         $extension = strtolower(pathinfo($nombre_original, PATHINFO_EXTENSION));
         $extensiones_permitidas = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 
         if (!in_array($extension, $extensiones_permitidas)) {
             $error = "Error: Solo se permiten archivos de imagen (jpg, jpeg, png, webp, gif).";
+        } elseif (cloudinary_configurado()) {
+            // En Heroku (o cualquier entorno con CLOUDINARY_URL configurada) el disco es
+            // efímero, así que subimos la imagen a Cloudinary en vez de guardarla localmente.
+            $url_subida = subir_a_cloudinary($_FILES['imagen']['tmp_name']);
+            if ($url_subida) {
+                $imagen_nombre = $url_subida;
+            } else {
+                $error = "Error al subir la imagen a Cloudinary.";
+            }
         } else {
+            // (Recomendación de seguridad de antes)
+            $dir_subida = '../img/';
             if (!is_dir($dir_subida)) {
                 mkdir($dir_subida, 0777, true);
             }
@@ -51,19 +72,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($error === "") {
-        // La consulta SQL ya soporta NULLs
-        $stmt = $conn->prepare("INSERT INTO productos (nombre, descripcion, precio, stock, categoria_id, material_id, imagen) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        
-        // 'ssdiiss' funciona bien con NULLs para los campos 'i'
-        $stmt->bind_param("ssdiiss", $nombre, $descripcion, $precio, $stock, $categoria_id, $material_id, $imagen_nombre); 
-        
-        if($stmt->execute()) {
+        $stmt = $conn->prepare("INSERT INTO productos (nombre, descripcion, precio, stock, imagen) VALUES (?, ?, ?, ?, ?)");
+        $stmt->bind_param("ssdis", $nombre, $descripcion, $precio, $stock, $imagen_nombre);
+
+        if ($stmt->execute()) {
+            $producto_id = $stmt->insert_id;
+            $stmt->close();
+
+            if (!empty($categoria_ids)) {
+                $stmt_cat = $conn->prepare("INSERT INTO producto_categoria (producto_id, categoria_id) VALUES (?, ?)");
+                foreach ($categoria_ids as $cid) {
+                    $stmt_cat->bind_param("ii", $producto_id, $cid);
+                    $stmt_cat->execute();
+                }
+                $stmt_cat->close();
+            }
+            if (!empty($material_ids)) {
+                $stmt_mat = $conn->prepare("INSERT INTO producto_material (producto_id, material_id) VALUES (?, ?)");
+                foreach ($material_ids as $mid) {
+                    $stmt_mat->bind_param("ii", $producto_id, $mid);
+                    $stmt_mat->execute();
+                }
+                $stmt_mat->close();
+            }
+
             header('Location: productos_list.php');
             exit;
         } else {
             $error = "Error al guardar en la base de datos: " . $stmt->error;
+            $stmt->close();
         }
-        $stmt->close();
     }
 }
 $conn->close();
@@ -82,6 +120,7 @@ $conn->close();
         <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
     <?php endif ?>
     <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
         <div class="mb-3">
             <label for="nombre" class="form-label">Nombre <span class="text-danger">*</span></label>
             <input type="text" name="nombre" class="form-control" required autofocus>
@@ -99,22 +138,22 @@ $conn->close();
             <input type="number" name="stock" class="form-control" min="0">
         </div>
         <div class="mb-3">
-            <label for="categoria_id" class="form-label">Categoría</label>
-            <select name="categoria_id" class="form-control" id="categoria_id">
-                <option value="">(Sin categoría)</option>
-                <?php foreach ($categorias as $cat): ?>
-                    <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
-                <?php endforeach ?>
-            </select>
+            <label class="form-label d-block">Categorías</label>
+            <?php foreach ($categorias as $cat): ?>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="categoria_ids[]" value="<?= $cat['id'] ?>" id="cat_<?= $cat['id'] ?>">
+                    <label class="form-check-label" for="cat_<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></label>
+                </div>
+            <?php endforeach ?>
         </div>
         <div class="mb-3">
-            <label for="material_id" class="form-label">Material</label>
-            <select name="material_id" class="form-control" id="material_id">
-                <option value="">(Sin material)</option>
-                <?php foreach ($materiales as $mat): ?>
-                    <option value="<?= $mat['id'] ?>"><?= htmlspecialchars($mat['nombre']) ?></option>
-                <?php endforeach ?>
-            </select>
+            <label class="form-label d-block">Materiales</label>
+            <?php foreach ($materiales as $mat): ?>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="material_ids[]" value="<?= $mat['id'] ?>" id="mat_<?= $mat['id'] ?>">
+                    <label class="form-check-label" for="mat_<?= $mat['id'] ?>"><?= htmlspecialchars($mat['nombre']) ?></label>
+                </div>
+            <?php endforeach ?>
         </div>
         <div class="mb-3">
             <label for="imagen" class="form-label">Imagen (Opcional)</label>

@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once 'session_init.php';
+require_once 'csrf.php';
 $error = '';
 $success = '';
 
@@ -10,8 +11,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password2 = $_POST['password2'] ?? '';
 
     // Validación sencilla
-    if (!$nombre || !$email || !$password || !$password2) {
+    if (!csrf_verify($_POST['csrf_token'] ?? '')) {
+        $error = 'Token de seguridad inválido. Intenta de nuevo.';
+    } elseif (!$nombre || !$email || !$password || !$password2) {
         $error = 'Todos los campos son obligatorios.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'El correo electrónico no tiene un formato válido.';
+    } elseif (strlen($password) < 8) {
+        $error = 'La contraseña debe tener al menos 8 caracteres.';
     } elseif ($password !== $password2) {
         $error = 'Las contraseñas no coinciden.';
     } else {
@@ -29,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("INSERT INTO usuarios (nombre, email, password_hash) VALUES (?, ?, ?)");
             $stmt->bind_param("sss", $nombre, $email, $hash);
             if ($stmt->execute()) {
-                $success = 'Usuario registrado correctamente. <a href="login.php">¡Inicia sesión ahora!</a>';
+                $success = 'Usuario registrado correctamente. <a href="login.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">¡Inicia sesión ahora!</a>';
             } else {
                 $error = 'Error al registrar el usuario.';
             }
@@ -59,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
             <?php if (!$success): ?>
             <form method="post" autocomplete="off">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
                 <div class="mb-3">
                     <label for="nombre" class="form-label">Nombre</label>
                     <input type="text" class="form-control" id="nombre" name="nombre" required>
@@ -69,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 <div class="mb-3">
                     <label for="password" class="form-label">Contraseña</label>
-                    <input type="password" class="form-control" id="password" name="password" required>
+                    <input type="password" class="form-control" id="password" name="password" minlength="8" required>
                 </div>
                 <div class="mb-3">
                     <label for="password2" class="form-label">Repite la contraseña</label>
@@ -79,8 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </form>
             <hr>
             <div class="text-center">
-                <a href="login.php">¿Ya tienes cuenta? Inicia sesión</a><br>
-                <a href="index.php" class="mt-2 btn btn-link">← Volver al catálogo</a>
+                <a href="login.php" style="color:#e14b7b; font-weight:600; text-decoration:none;">¿Ya tienes cuenta? Inicia sesión</a><br>
+                <a href="index.php" class="mt-2 d-inline-block" style="color:#e14b7b; font-weight:600; text-decoration:none;">← Volver al catálogo</a>
             </div>
             <?php endif; ?>
         </div>
