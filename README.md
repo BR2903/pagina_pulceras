@@ -2,7 +2,7 @@
 
 An e-commerce catalog for handmade bracelets, built with PHP and MySQL. Visitors browse the catalog, registered users add products to a cart and place orders, and an admin panel manages products, categories and materials.
 
-Personal project. Live domain: `yoliloop.net`. Hosting migrated from DigitalOcean to Heroku with JawsDB MySQL.
+Personal project. Live site: [yoliloop.site](https://yoliloop.site). Hosting migrated from DigitalOcean to Heroku with JawsDB MySQL.
 
 <!-- TODO: add a screenshot of the catalog and the admin panel, e.g. img/screenshots/catalog.png -->
 
